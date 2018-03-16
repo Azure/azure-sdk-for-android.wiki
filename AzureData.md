@@ -1,25 +1,44 @@
-AzureData is an iOS client SDK for Microsoft's [Azure Cosmos DB](https://aka.ms/cosmosdb) [DocumentDB API](https://docs.microsoft.com/en-us/azure/cosmos-db/sql-api-introduction) written in Swift.
+AzureData is an Android client SDK for Microsoft's [Azure Cosmos DB](https://aka.ms/cosmosdb) [DocumentDB API](https://docs.microsoft.com/en-us/azure/cosmos-db/sql-api-introduction) written in Kotlin.
 
-# Configure
+# Configuration
 
-Before making calls to AzureData, you'll need to call `AzureData.configure`.  We recommend doing this in `application(_:didFinishLaunchingWithOptions:)`.
+Before making calls to AzureData, you'll need to call `AzureData.configure`.  We recommend doing this in your application class or main activity's `OnCreate`, etc.
 
-```swift
-func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplicationLaunchOptionsKey: Any]?) -> Bool {
-    
-    AzureData.configure (forAccountNamed: "cosmosDb name", withKey: "read-write key", ofType: .master)
-    
+```kotlin
+override fun onCreate() {
+    super.onCreate()
+
+    AzureData.configure(applicationContext, "cosmosDb name", "read-write key", TokenType.MASTER)
+
     // uncomment to enable verbose logging
     // AzureData.verboseLogging = true
 
     // ...
-
-    return true
 }
 ```
 
 
 # Usage
+
+## General Information
+
+Still using Java?  [See the below note](#using-from-java) about some needed syntactical differences.
+
+### Responses
+
+All operations defined below will return a response that has the following properties:
+
+| Property      |                    Value                 |
+| ------------- | -----------------------------------------|
+| `isSuccessful` | Returns `true` if the result is a success, `false` otherwise. |
+| `isErrored` | Returns `true` if the result is an error, `false` otherwise. |
+| `error` | Returns the associated error value if the result if it is a failure, null otherwise. |
+| `jsonData` | The json data returned by the server (if applicable) |
+| `request` | The (OkHttp) request object sent to the server. (If available) |
+| `response` | The (OkHttp) response object returned from the server. (If available) |
+| `resource` | For operations that return a resource or list of resources, this will contain that (typed) result. |
+
+## Operations
 
 | Resource                                              | Create                                                | List                                                  | Get                                                   | Delete                                                | Replace                                               | Query                                                 | Execute                                               |
 | ----------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------- |
@@ -38,632 +57,1031 @@ func application(_ application: UIApplication, didFinishLaunchingWithOptions lau
 _* not applicable to resource type_
 
 
-## Databases
+### Databases
 
 #### Create
-```swift
-AzureData.create (databaseWithId: id) { r in
-    // database = r.resource
+
+```kotlin
+AzureData.createDatabase (id) {
+    // database = it.resource
 }
 ```
 
 #### List
-```swift
-AzureData.databases () { r in
-    // databases = r.resource?.items
+
+```kotlin
+AzureData.getDatabases {
+    // databases = it.resource?.items
 }
 ```
 
 #### Get
-```swift
-AzureData.get (databaseWithId: id) { r in
-    // database = r.resource
+
+```kotlin
+AzureData.getDatabase (id) {
+    // database = it.resource
 }
 ```
 
 #### Delete
-```swift
-AzureData.delete (database) { s in
-    // s == successfully deleted
+
+```kotlin
+AzureData.deleteDatabase (id) {
+    // successfully deleted == it.isSuccessful
+}
+
+AzureData.deleteDatabase (database) {
+    // successfully deleted == it.isSuccessful
+}
+
+database.delete {
+    // successfully deleted == it.isSuccessful
 }
 ```
 
 
-
-## Collections
+### Collections
 
 #### Create
-```swift
-AzureData.create (collectionWithId: id, inDatabase: databaseId) { r in
-    // collection = r.resource
+
+```kotlin
+AzureData.createCollection (collectionId, databaseId) {
+    // collection = it.resource
 }
 
-database.create (collectionWithId: id) { r in
-    // collection = r.resource
+database.create (collectionId) {
+    // collection = it.resource
 }
 ```
 
 #### List
-```swift
-AzureData.get (collectionsIn: databaseId) { r in
-    // collections = r.resource?.items
+
+```kotlin
+AzureData.getCollections (databaseId) {
+    // collections = it.resource?.items
 }
 
-database.getCollections () { r in
-    // collections = r.resource?.items
+database.getCollections {
+    // collections = it.resource?.items
 }
 ```
 
 #### Get
-```swift
-AzureData.get (collectionWithId: id, inDatabase: databaseId) { r in
-    // collection = r.resource
+
+```kotlin
+AzureData.getCollection (collectionId, databaseId) {
+    // collection = it.resource
 }
 
-database.get (collectionWithId: id) { r in
-    // collection = r.resource
+database.getCollection (collectionId) {
+    // collection = it.resource
 }
 ```
 
 #### Delete
-```swift
-AzureData.delete (collection, from: databaseId) { s in
-    // s == successfully deleted
+
+```kotlin
+AzureData.deleteCollection (collection, databaseId) {
+    // successfully deleted == it.isSuccessful
 }
 
-database.delete (collection) { s in
-    // s == successfully deleted
+database.deleteCollection (collection) {
+    // successfully deleted == it.isSuccessful
+}
+
+database?.deleteCollection(collectionId) {
+    // successfully deleted == it.isSuccessful
+}
+
+collection.delete {
+    // successfully deleted == it.isSuccessful
 }
 ```
 
 #### Replace
-```swift
-// TODO...
+
+A `Replace` operation on a `DocumentCollection` allows you to replace the `IndexingPolicy` for the collection.
+
+Given a created `IndexingPolicy`:
+
+```kotlin
+val policy = IndexingPolicy.create {
+    automatic = true
+    mode = IndexingMode.Lazy
+    includedPaths {
+        includedPath {
+            path = "/*"
+            indexes {
+                // create indexes via factory methods
+                index(Index.range(DataType.Number, -1))
+                // or, by specifying each member
+                index {
+                    kind = IndexKind.Hash
+                    dataType = DataType.String
+                    precision = 3
+                }
+                index(Index.spatial(DataType.Point))
+            }
+        }
+    }
+    // omit if no paths should be excluded
+    excludedPaths {
+        excludedPath {
+            path = "/test/*"
+        }
+    }
+}
+```
+
+```kotlin
+AzureData.replaceCollection(resourceId, databaseId, policy) {
+    // replaced collection = it.resource
+}
 ```
 
 
-
-## Documents
+### Documents
 
 There are two different classes you can use to interact with documents:
 
-### Document
+#### Document
 
-The `Document` type is intended to be inherited by your custom model types. Subclasses must conform to the `Codable` protocal and require minimal boilerplate code for successful serialization/deserialization.
+The `Document` type is intended to be inherited by your custom document model types.
 
 Here is an example of a class `CustomDocument` that inherits from `Document`:
 
-```swift
-class CustomDocument: Document {
-    
-    var testDate:   Date?
-    var testNumber: Double?
-    
-    public override init () { super.init() }
-    public override init (_ id: String) { super.init(id) }
-    
-    public required init(from decoder: Decoder) throws {
-        try super.init(from: decoder)
-        
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        
-        testDate    = try container.decode(Date.self,   forKey: .testDate)
-        testNumber  = try container.decode(Double.self, forKey: .testNumber)
-    }
-    
-    public override func encode(to encoder: Encoder) throws {
-        try super.encode(to: encoder)
+```kotlin
+class CustomDocument(id: String? = null) : Document(id) {
 
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        
-        try container.encode(testDate,      forKey: .testDate)
-        try container.encode(testNumber,    forKey: .testNumber)
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case testDate
-        case testNumber
-    }
+    var customString = "My Custom String"
+    var customNumber = 123000
+    var customDate: Date = Date()
+    var customBool = true
+    var customArray = arrayOf(1, 2, 3)
+    var customObject: User? = User()
 }
 ```
 
-### DictionaryDocument
+#### DictionaryDocument
 
-The `DictionaryDocument` type behaves very much like a `[String:Any]` dictionary while handling all properties required by the database.  This allows you to interact with the document directly using subscript syntax.  `DictionaryDocument` cannot be subclassed.
+The `DictionaryDocument` type behaves very much like a `<String, Any?>` Map while handling all properties required by the database.  This allows you to interact with the document directly using subscript/indexing syntax.  `DictionaryDocument` cannot be subclassed.
 
 Here is an example of using `DictionaryDocument` to create a document with the same properties as the `CustomDocument` above:
 
-```swift
-let document = DictionaryDocument()
+```kotlin
+val document = DictionaryDocument()
 
-document["testDate"]   = Date(timeIntervalSince1970: 1510865595)         
-document["testNumber"] = 1_000_000
+document["customString"] = "My Custom String"
+document["customNumber"] = 123000
+document["customDate"] = Date()
+document["customBool"] = true
+document["customArray"] = arrayOf(1, 2, 3)
+document["customObject"] = User()
 ```
 
+##### ** Limitations **
+
+When using `DictionaryDocument`, the data is subject to the limitations of json's lack of typing.  This means that when the above `DictionaryDocument` is deserialized, the deserializer won't know the specific types for your data.  In practice, this means the following types of data may appear differently once they've been "round tripped":
+
+| Data Type  |   Roundtrip Data Type       | Sample Conversion |
+| ---------- | --------------------------- | ----------------- |
+| Number types (Int, Long, etc.) | `Number` | `(document["customNumber"] as Number).toInt()` |
+| Array/List types | `ArrayList<*>`<br/>`ArrayList<Any?>` | `document["customArray"] as ArrayList<*>` |
+| Object types | `Map<*,*>`<br/>`Map<String, Any?>` | `document["customObject"] as Map<*,*>` |
+
+Due to these limitations, we recommend only using `DictionaryDocument` for simple data types and/or rapid prototyping.  Subclassing `Document`, as shown above, will yield much better results with proper typing based on the structure of your document class.
 
 #### Create
-```swift
-let document = CustomDocument()
 
-document.testDate   = Date(timeIntervalSince1970: 1510865595)
-document.testNumber = 1_000_000
+```kotlin
+// ridiculous code to get a Date using Calendar API
+val cal = Calendar.getInstance()
+cal.set(Calendar.YEAR, 1988)
+cal.set(Calendar.MONTH, Calendar.JANUARY)
+cal.set(Calendar.DAY_OF_MONTH, 1)
+val customDateValue = cal.time
+
+// Create Document
+
+val document = CustomDocument() //optionally specify an Id here, otherwise it will be generated
+
+document.customDate = customDateValue
+document.customNumber = 1_000_000
 
 // or
 
-let document = DictionaryDocument()
+val document = DictionaryDocument() //optionally specify an Id here, otherwise it will be generated
+            
+document["customDate"] = customDateValue
+document["customNumber"] = 1_000_000
 
-document["testDate"]   = Date(timeIntervalSince1970: 1510865595)         
-document["testNumber"] = 1_000_000
+// Document creation in CosmosDB
 
-
-AzureData.create (document, inCollection: collectionId, inDatabase: databaseId) { r in
-    // document = r.resource
+AzureData.createDocument (document, collectionId, databaseId) {
+    // created document = it.resource
 }
 
-AzureData.create (document, in: collection) { r in
-    // document = r.resource
+AzureData.createDocument (document, collection) {
+    // created document = it.resource
 }
 
-collection.create (document) { r in
-    // document = r.resource
+collection.createDocument (document) {
+    // created document = it.resource
 }
 ```
 
 #### List
-```swift
-AzureData.get (documentsAs: CustomDocument.self, inCollection: collectionId, inDatabase: databaseId) { r in
-    // documents = r.resource?.items
+
+```kotlin
+AzureData.getDocuments (collectionId, databaseId, CustomDocument::class.java) {
+    // documents = it.resource?.items
 }
 
-AzureData.get (documentsAs: CustomDocument.self, in: collection) { r in
-    // documents = r.resource?.items
+AzureData.getDocuments (collection, CustomDocument::class.java) {
+    // documents = it.resource?.items
 }
 
-collection.get (documentsAs: CustomDocument.self) { r in
-    // documents in r.resource?.list
+collection.getDocuments (CustomDocument::class.java) {
+    // documents = it.resource?.items
 }
 ```
 
 #### Get
-```swift
-AzureData.get (documentWithId: id, as: CustomDocument.self, inCollection: collectionId, inDatabase: databaseId) { r in
-    // document = r.resource
+
+```kotlin
+AzureData.getDocument (documentId, collectionId, databaseId, CustomDocument::class.java) {
+    // document = it.resource
 }
 
-AzureData.get (documentWithId: id, as: CustomDocument.self, in: collection) { r in
-    // document = r.resource
+AzureData.getDocument (documentResourceId, collection, CustomDocument::class.java) {
+    // document = it.resource
 }
 
-collection.get (documentWithResourceId: id: as: CustomDocument.self) { r in
-    // document = r.resource
+collection.getDocument (documentResourceId, CustomDocument::class.java) {
+    // document = it.resource
 }
 ```
 
 #### Delete
-```swift
-AzureData.delete (document, fromCollection: collectionId, inDatabase: databaseId) { r in
-    // document = r.resource
+
+```kotlin
+AzureData.deleteDocument (document, collectionId, databaseId) {
+    // successfully deleted == it.isSuccessful
 }
 
-AzureData.delete (document, from: collection) { r in
-    // document = r.resource
+AzureData.deleteDocument (document, collection) {
+    // successfully deleted == it.isSuccessful
 }
 
-collection.delete (document) { s in
-    // s == successfully deleted
+AzureData.deleteDocument (documentId, collectionId, databaseId) {
+    // successfully deleted == it.isSuccessful
+}
+
+collection.deleteDocument (document) {
+    // successfully deleted == it.isSuccessful
+}
+
+collection.deleteDocument (documentResourceId) {
+    // successfully deleted == it.isSuccessful
+}
+
+document.delete {
+    // successfully deleted == it.isSuccessful
 }
 ```
 
 #### Replace
-```swift
-AzureData.replace (document, inCollection: collectionId, inDatabase: databaseId) { r in
-    // document = r.resource
+
+```kotlin
+AzureData.replaceDocument (document, collectionId, databaseId) {
+    // updated document = it.resource
 }
 
-AzureData.replace (document, in: collection) { r in
-    // document = r.resource
+AzureData.replaceDocument (document, collection) {
+    // updated document = it.resource
 }
 
-collection.replace (document) { r in
-    // document = r.resource
+collection.replaceDocument (document) {
+    // updated document = it.resource
 }
 ```
 
 #### Query
-```swift
-let query = ADQuery.select("firstName", "lastName", ...)
-                   .from("People")
-                   .where("firstName", is: "Colby")
-                   .and("lastName", is: "Williams")
-                   .and("age", isGreaterThanOrEqualTo: 20)
-                   .orderBy("_etag", descending: true)
 
-AzureData.query(documentsIn: collectionId, inDatabase: databaseId, with: query) { r in
-    // documents = r.resource?.items
+```kotlin
+val query = Query.select()
+                .from(collectionId)
+                .where("stringProperty", "stringValue")
+                .andWhere("numberProperty", 12)
+                .orderBy("_etag", true) // descending = true/false
+
+AzureData.queryDocuments (collectionId, databaseId, query, CustomDocument::class.java) {
+    // matching documents = it.resource?.items
 }
 
-AzureData.query(documentsIn: collection, with: query) { r in
-    // documents = r.resource?.items
+AzureData.queryDocuments (collection, query, CustomDocument::class.java) {
+    // matching documents = it.resource?.items
 }
 
-collection.query (documentsWith: query) { r in
-    // documents in r.resource?.list
+collection.queryDocuments (query, CustomDocument::class.java) {
+    // matching documents = it.resource?.items
 }
 ```
 
 
-
-## Attachments
+### Attachments
 
 #### Create
-```swift
-// link to existing media asset:
-AzureData.create (attachmentWithId: id, contentType: "image/png", andMediaUrl: url, onDocument: documentId, inCollection: collectionId, inDatabase: databaseId) { r in
-    // attachment = r.resource
+
+Link to existing external media asset:
+
+```kotlin
+AzureData.createAttachment (attachmentId, "image/jpeg", mediaUrl, documentId, collectionId, databaseId) {
+    // attachment = it.resource
 }
 
-//or upload the media directly:
-AzureData.create (attachmentWithId: id, contentType: "image/png", name: "file.png", with: media, onDocument: documentId, inCollection: collectionId, inDatabase: databaseId) { r in
-    // attachment = r.resource
+document.createAttachment (attachmentId, "image/jpeg", mediaUrl) {
+    // attachment = it.resource
 }
 ```
 
+`mediaUrl` can be of type `HttpUrl` (from OkHttp), `URL`, or a string url.
+
+...or upload the media directly:
+
+```kotlin
+AzureData.createAttachment (attachmentId, "image/jpeg", data, documentId, collectionId, databaseId) {
+    // attachment = it.resource
+}
+
+document.createAttachment (attachmentId, "image/jpeg", data) {
+    // attachment = it.resource
+}
+
+```
+
+`data` here is a `ByteArray` containing the bytes for the media/blob, and "image/jpeg" is the content type of the blob.
+
 #### List
-```swift
-AzureData.get (attachmentsOn: documentId, inCollection: collectionId, inDatabase: databaseId) { r in
-    // attachments = r.resource
+
+```kotlin
+AzureData.getAttachments (documentId, collectionId, databaseId) {
+    // attachments = it.resource?.items
+}
+
+document.getAttachments {
+    // attachments = it.resource?.items
 }
 ```
 
 #### Delete
-```swift
-AzureData.delete (attachment, onDocument: documentId, inCollection: collectionId, inDatabase: databaseId) { s in
-    // s == successfully deleted
+
+```kotlin
+AzureData.deleteAttachment (attachmentId, documentId, collectionId, databaseId) {
+    // successfully deleted == it.isSuccessful
+}
+
+AzureData.deleteAttachment (attachment, documentId, collectionId, databaseId) {
+    // successfully deleted == it.isSuccessful
+}
+
+document.deleteAttachment (attachment) {
+    // successfully deleted == it.isSuccessful
+}
+
+document.deleteAttachment (attachmentResourceId) {
+    // successfully deleted == it.isSuccessful
 }
 ```
 
 #### Replace
-```swift
-// link to existing media asset:
-AzureData.replace(attachmentWithId: id, contentType: "image/png", andMediaUrl: url, onDocument: documentId, inCollection: collectionId, inDatabase: databaseId) { r in
-    // attachment = r.resource
+
+Link to existing external media asset:
+
+```kotlin
+AzureData.replaceAttachment (attachmentId, "image/jpeg", mediaUrl, documentId, collectionId, databaseId) {
+    // replaced attachment = it.resource
 }
 
-
-AzureData.replace(attachmentWithId: id, contentType: "image/png", name: "file.png", with: media, onDocument: documentId, inCollection: collectionId, inDatabase: databaseId) { r in
-    // attachment = r.resource
+document.replaceAttachment (attachmentId, attachmentResourceId, "image/jpeg", url) {
+    // replaced attachment = it.resource
 }
+
 ```
 
+`mediaUrl` can be of type `HttpUrl` (from OkHttp), `URL`, or a string url.
+
+...or upload the media directly:
+
+```kotlin
+AzureData.replaceAttachment (attachmentId, "image/jpeg", data, documentId, collectionId, databaseId) {
+    // replaced attachment = it.resource
+}
+
+document.replaceAttachment (attachmentId, "image/jpeg", data) {
+    // replaced attachment = it.resource
+}
+
+```
+
+`data` here is a `ByteArray` containing the bytes for the media/blob, and "image/jpeg" is the content type of the blob.
 
 
-## Stored Procedures
+### Stored Procedures
 
 #### Create
-```swift
-AzureData.create (storedProcedureWithId: id, andBody: body, inCollection: collectionId, inDatabase: databaseId) { r in
-    // storedProcedure = r.resource
+
+Given a stored procedure body:
+
+```kotlin
+val storedProcedureBody = """
+        function () {
+            var context = getContext();
+            var r = context.getResponse();
+
+            r.setBody('Hello World!');
+        }
+        """
+```
+
+A Stored Procedure can be created like so:
+
+```kotlin
+AzureData.createStoredProcedure (storedProcedureId, storedProcedureBody, collectionId, databaseId) {
+    // storedProcedure = it.resource
 }
 
-AzureData.create (storedProcedureWithId: id, andBody: body, in: collection) { r in
-    // storedProcedure = r.resource
+AzureData.createStoredProcedure (storedProcedureId, storedProcedureBody, collection) {
+    // storedProcedure = it.resource
 }
 
-collection.create (storedProcedureWithId: storedProcedureId, andBody: body) { r in
-    // storedProcedure = r.resource
+collection.createStoredProcedure (storedProcedureId, storedProcedureBody) {
+    // storedProcedure = it.resource
 }
 ```
 
 #### List
-```swift
-AzureData.get (storedProceduresIn: collectionId, inDatabase: databaseId) { r in
-    // storedProcedures = r.resource?.items
+
+```kotlin
+AzureData.getStoredProcedures (collectionId, databaseId) {
+    // storedProcedures = it.resource?.items
 }
 
-AzureData.get (storedProceduresIn: collection) { r in
-    // storedProcedures = r.resource?.items
+AzureData.getStoredProcedures (collection) {
+    // storedProcedures = it.resource?.items
 }
 
-collection.getStoredProcedures () { r in
-    // storedProcedures in r.resource?.list
+collection.getStoredProcedures () {
+    // storedProcedures = it.resource?.items
 }
 ```
 
 #### Delete
-```swift
-AzureData.delete (storedProcedure, fromCollection: collectionId, inDatabase: databaseId) { s in
-    // s == successfully deleted
+
+```kotlin
+AzureData.deleteStoredProcedure (storedProcedureId, collectionId, databaseId) {
+    // successfully deleted == it.isSuccessful
 }
 
-AzureData.delete (storedProcedure, from: collection) { s in
-    // s == successfully deleted
+AzureData.deleteStoredProcedure (storedProcedure, collection) {
+    // successfully deleted == it.isSuccessful
 }
 
-collection.delete (storedProcedure) { s in
-    // s == successfully deleted
+AzureData.deleteStoredProcedure (storedProcedureResourceId, collection) {
+    // successfully deleted == it.isSuccessful
+}
+
+AzureData.deleteStoredProcedure (storedProcedure, collectionId, databaseId) {
+    // successfully deleted == it.isSuccessful
+}
+
+collection.deleteStoredProcedure (storedProcedure) {
+    // successfully deleted == it.isSuccessful
+}
+
+collection.deleteStoredProcedure (storedProcedureResourceId) {
+    // successfully deleted == it.isSuccessful
 }
 ```
 
 #### Replace
-```swift
-AzureData.replace (storedProcedureWithId: id, andBody: body, inCollection: collectionId, inDatabase: databaseId) { r in
-    // storedProcedure = r.resource
+
+```kotlin
+AzureData.replaceStoredProcedure (storedProcedureId, storedProcedureBody, collectionId, databaseId) {
+    // storedProcedure = it.resource
 }
 
-AzureData.replace (storedProcedureWithId: id, andBody: body, in: collection) { r in
-    // storedProcedure = r.resource
+AzureData.replaceStoredProcedure (storedProcedureId, storedProcedureResourceId, storedProcedureBody, collection) {
+    // storedProcedure = it.resource
 }
 
-collection.replace (storedProcedureWithId: storedProcedureId, andBody: body) { r in
-    // storedProcedure = r.resource
+AzureData.replaceStoredProcedure (storedProcedure, collection) {
+    // storedProcedure = it.resource
+}
+
+collection.replaceStoredProcedure (storedProcedureId, storedProcedureResourceId, storedProcedureBody) {
+    // storedProcedure = it.resource
+}
+
+collection.replaceStoredProcedure (storedProcedure) {
+    // storedProcedure = it.resource
 }
 ```
 
 #### Execute
-```swift
-AzureData.execute (storedProcedureWithId: id, usingParameters: [], inCollection: collectionId, inDatabase: databaseId) { r in
-    // r = raw response data
+
+```kotlin
+AzureData.executeStoredProcedure (storedProcedureId, parameters, collectionId, databaseId) {
+    // raw response data = it.resource
 }
 
-AzureData.execute (storedProcedureWithId: id, usingParameters: [], in: collection) { r in
-    // r = raw response data
+AzureData.executeStoredProcedure (storedProcedureResourceId, parameters, collection) {
+    // raw response data = it.resource
 }
 
-collection.execute (storedProcedureWithId: storedProcedureId, usingParameters: parameters) { data in
-    // data = response from stored procedure
+collection.executeStoredProcedure (storedProcedureResourceId, parameters) {
+    // raw response data = it.resource
 }
 ```
 
 
-
-## User Defined Functions
+### User Defined Functions
 
 #### Create
-```swift
-AzureData.create (userDefinedFunctionWithId: id, andBody: body, inCollection: collectionId, inDatabase: databaseId) { r in
-    // userDefinedFunction = r.resource
+
+Given a user defined function body:
+
+```
+val udfBody = """
+        function (input) { return input.toLowerCase(); }
+        """
+```
+
+A user defined function can be created like so:
+
+```kotlin
+AzureData.createUserDefinedFunction (userDefinedFunctionId, udfBody, collectionId, databaseId) {
+    // userDefinedFunction = it.resource
 }
 
-AzureData.create (userDefinedFunctionWithId: id, andBody: body, in: collection) { r in
-    // userDefinedFunction = r.resource
+AzureData.createUserDefinedFunction (userDefinedFunctionId, udfBody, collection) {
+    // userDefinedFunction = it.resource
 }
 
-collection.create (userDefinedFunctionWithId: userDefinedFunctionId, andBody: body) { r in
-    // userDefinedFunction = r.resource
+collection.createUserDefinedFunction (userDefinedFunctionId, udfBody) {
+    // userDefinedFunction = it.resource
 }
 ```
 
 #### List
-```swift
-AzureData.get (userDefinedFunctionsIn: collectionId, inDatabase: databaseId) { r in
-    // userDefinedFunction = r.resource?.items
+
+```kotlin
+AzureData.getUserDefinedFunctions (collectionId, databaseId) {
+    // userDefinedFunctions = it.resource?.items
 }
 
-AzureData.get (userDefinedFunctionsIn: collection) { r in
-    // userDefinedFunction = r.resource?.items
+AzureData.getUserDefinedFunctions (collection) {
+    // userDefinedFunction = it.resource?.items
 }
 
-collection.getUserDefinedFunctions () { r in
-    // userDefinedFunctions in r.resource?.list
+collection.getUserDefinedFunctions {
+    // userDefinedFunctions = it.resource?.items
 }
 ```
 
 #### Delete
-```swift
-AzureData.delete (userDefinedFunction, fromCollection: collectionId, inDatabase: databaseId) { s in
-    // s == successfully deleted
+
+```kotlin
+AzureData.deleteUserDefinedFunction (userDefinedFunctionId, collectionId, databaseId) {
+    // successfully deleted == it.isSuccessful
 }
 
-AzureData.delete (userDefinedFunction, from: collection) { s in
-    // s == successfully deleted
+AzureData.deleteUserDefinedFunction (userDefinedFunction, collectionId, databaseId) {
+    // successfully deleted == it.isSuccessful
 }
 
-collection.delete (userDefinedFunction) { s in
-    // s == successfully deleted
+AzureData.deleteUserDefinedFunction (userDefinedFunction, collection) {
+    // successfully deleted == it.isSuccessful
+}
+
+AzureData.deleteUserDefinedFunction (userDefinedFunctionResourceId, collection) {
+    // successfully deleted == it.isSuccessful
+}
+
+collection.deleteUserDefinedFunction (userDefinedFunction) {
+    // successfully deleted == it.isSuccessful
+}
+
+collection.deleteUserDefinedFunction (userDefinedFunctionResourceId) {
+    // successfully deleted == it.isSuccessful
 }
 ```
 
 #### Replace
-```swift
-AzureData.replace (userDefinedFunctionWithId: id, andBody: body, inCollection: collectionId, inDatabase: databaseId) { r in
-    // userDefinedFunction = r.resource
+
+```kotlin
+AzureData.replaceUserDefinedFunction (userDefinedFunctionId, userDefinedFunctionBody, collectionId, databaseId) {
+    // userDefinedFunction = it.resource
 }
 
-AzureData.replace (userDefinedFunctionWithId: id, andBody: body, from: collection) { r in
-    // userDefinedFunction = r.resource
+AzureData.replaceUserDefinedFunction (userDefinedFunctionId, userDefinedFunctionResourceId, userDefinedFunctionBody, collection) {
+    // userDefinedFunction = it.resource
 }
 
-collection.replace (userDefinedFunctionWithId: userDefinedFunctionId, andBody: body) { r in
-    // userDefinedFunction = r.resource
+AzureData.replaceUserDefinedFunction (userDefinedFunction, collection) {
+    // userDefinedFunction = it.resource
+}
+
+collection.replaceUserDefinedFunction (userDefinedFunctionId, userDefinedFunctionResourceId, userDefinedFunctionBody) {
+    // userDefinedFunction = it.resource
+}
+
+collection.replaceUserDefinedFunction (userDefinedFunction) {
+    // userDefinedFunction = it.resource
 }
 ```
 
 
-
-## Triggers
+### Triggers
 
 #### Create
-```swift
-AzureData.create (triggerWithId: id, operation: .all, type: .pre, andBody: body, inCollection: collectionId, inDatabase: databaseId) { r in
-    // trigger = r.resource
+
+Given a trigger body:
+
+```kotlin
+val triggerBody = """
+        function updateMetadata() {}
+        """
+```
+
+A trigger can be created like so:
+
+```kotlin
+AzureData.createTrigger (triggerId, triggerOperation, triggerType, triggerBody, collectionId, databaseId) {
+    // trigger = it.resource
 }
 
-AzureData.create (triggerWithId: id, operation: .all, type: .pre, andBody: bosy, in: collection) { r in
-    // trigger = r.resource
+AzureData.createTrigger (triggerId, triggerOperation, triggerType, triggerBody, collection) {
+    // trigger = it.resource
 }
 
-collection.create (triggerWithId: triggerId, andBody: body, operation: operation, type: type) { r in
-    // trigger = r.resource
+collection.createTrigger (triggerId, triggerOperation, triggerType, triggerBody) {
+    // trigger = it.resource
 }
 ```
 
 #### List
-```swift
-AzureData.get (triggersIn: collectionId, inDatabase: databaseId) { r in
-    // triggers = r.resource?.items
+
+```kotlin
+AzureData.getTriggers (collectionId, databaseId) {
+    // triggers = it.resource?.items
 }
 
-AzureData.get (triggersIn: collection) { r in
-    // triggers = r.resource?.items
+AzureData.getTriggers (collection) {
+    // triggers = it.resource?.items
 }
 
-collection.getTriggers () { r in
-    // triggers in r.resource?.list
+collection.getTriggers {
+    // triggers = it.resource?.items
 }
 ```
 
 #### Delete
-```swift
-AzureData.delete (trigger, fromCollection: collectionId, inDatabase: databaseId) { s in
-    // s == successfully deleted
+
+```kotlin
+AzureData.deleteTrigger (triggerId, collectionId, databaseId) {
+    // successfully deleted == it.isSuccessful
 }
 
-AzureData.delete (trigger, from: collection) { s in
-    // s == successfully deleted
+AzureData.deleteTrigger (trigger, collectionId, databaseId) {
+    // successfully deleted == it.isSuccessful
 }
 
-collection.delete (trigger) { s in
-    // s == successfully deleted
+AzureData.deleteTrigger (trigger, collection) {
+    // successfully deleted == it.isSuccessful
+}
+
+collection.deleteTrigger (trigger) {
+    // successfully deleted == it.isSuccessful
+}
+
+collection.deleteTrigger (triggerResourceId) {
+    // successfully deleted == it.isSuccessful
+}
+
+trigger.delete {
+    // successfully deleted == it.isSuccessful
 }
 ```
 
 #### Replace
-```swift
-AzureData.replace (triggerWithId: id, operation: .all, type: .pre, andBody: body, inCollection: collectionId, inDatabase: databaseId) { r in
-    // trigger = r.resource
+
+```kotlin
+AzureData.replaceTrigger (triggerId, triggerOperation, triggerType, triggerBody, collectionId, databaseId) {
+    // trigger = it.resource
 }
 
-AzureData.replace (triggerWithId: id, operation: .all, type: .pre, andBody: body, in: collection) { r in
-    // trigger = r.resource
+AzureData.replaceTrigger (triggerId, triggerResourceId, triggerOperation, triggerType, triggerBody, collection) {
+    // trigger = it.resource
 }
 
-collection.replace (triggerWithId: triggerId, andBody: body, operation: operation, type: type) { r in
-    // trigger = r.resource
+AzureData.replaceTrigger (trigger, collection) {
+    // trigger = it.resource
+}
+
+collection.replaceTrigger (triggerId, triggerResourceId, triggerOperation, triggerType, triggerBody) {
+    // trigger = it.resource
+}
+
+collection.replaceTrigger (trigger) {
+    // trigger = it.resource
 }
 ```
 
 
-
-## Users    
+### Users    
 
 #### Create
-```swift
-AzureData.create (userWithId: id, inDatabase: databaseId) { r in
-    // user = r.resource
+
+```kotlin
+AzureData.createUser (userId, databaseId) {
+    // user = it.resource
 }
 
-database.create (userWithId: userId) { r in
-    // user = r.resource
+database.createUser (userId) {
+    // user = it.resource
 }
+
 ```
 
 #### List
-```swift
-AzureData.get (usersIn: databaseId) { r in
-    // users = r.resource?.items
+
+```kotlin
+AzureData.getUsers (databaseId) {
+    // users = it.resource?.items
 }
 
-database.getUsers () { r in
-    // users = r.resource?.items
+database.getUsers {
+    // users = it.resource?.items
 }
 ```
 
 #### Get
-```swift
-AzureData.get (userWithId: id, inDatabase: databaseId) { r in
-    // user = r.resource
+
+```kotlin
+AzureData.getUser (userId, databaseId) {
+    // user = it.resource
 }
 
-database.get (userWithId: userId) { r in
-    // user = r.resource
+database.getUser (userId) {
+    // user = it.resource
 }
 ```
 
 #### Delete
-```swift
-AzureData.delete (user, fromDatabase: databaseId) { s in
-    // s == successfully deleted
+
+```kotlin
+AzureData.deleteUser (userId, databaseId) {
+    // successfully deleted == it.isSuccessful
 }
 
-database.delete (user: user) { s in
-    // s == successfully deleted
+AzureData.deleteUser (user, databaseId) {
+    // successfully deleted == it.isSuccessful
 }
+
+AzureData.deleteUser (user, database) {
+    // successfully deleted == it.isSuccessful
+}
+
+database.deleteUser (userId) {
+    // successfully deleted == it.isSuccessful
+}
+
+database.deleteUser (user) {
+    // successfully deleted == it.isSuccessful
+}
+
+user.delete {
+    // successfully deleted == it.isSuccessful
+}
+
 ```
 
 #### Replace
-```swift
-AzureData.replace (userWithId: id, with: newUserId, inDatabase: databaseId) { r in
-    // user = r.resource
+
+```kotlin
+AzureData.replaceUser (userId, newUserId, databaseId) {
+    // user = it.resource
 }
 
-database.replace (userWithId: userId) { r in
-    // user = r.resource
+AzureData.replaceUser (userId, newUserId, database) {
+    // user = it.resource
+}
+
+database.replaceUser (userId, newUserId) {
+    // user = it.resource
 }
 ```
 
 
-
-## Permissions  
+### Permissions  
 
 #### Create
-```swift
-AzureData.create (permissionWithId: id, mode: .read, in: resource, forUser: userId, inDatabase: databaseId) { r in
-    // permission = r.resource
+
+```kotlin
+AzureData.createPermission (permissionId, permissionMode, resource, userId, databaseId) {
+    // permission = it.resource
+}
+
+AzureData.createPermission (permissionId, permissionMode, resource, user, databaseId) {
+    // permission = it.resource
+}
+
+<resource>.createPermission (permissionId, permissionMode, user) {
+    // permission = it.resource
+}
+
+user.createPermission (permissionId, permissionMode, resource) {
+    // permission = it.resource
 }
 ```
 
 #### List
-```swift
-AzureData.get (permissionsFor: userId, inDatabase: databaseId) { r in
-    // permissions = r.resource
+
+```kotlin
+AzureData.getPermissions (userId, databaseId) {
+    // permissions = it.resource?.items
+}
+
+AzureData.getPermissions (user) {
+    // permissions = it.resource?.items
+}
+
+user.getPermissions {
+    // permissions = it.resource?.items
 }
 ```
 
 #### Get
-```swift
-AzureData.get (permissionWithId: id, forUser: userId, inDatabase: databaseId) { r in
-    // permission = r.resource
+
+```kotlin
+AzureData.getPermission (permissionId, userId, databaseId) {
+    // permission = it.resource
+}
+
+AzureData.getPermission (permissionResourceId, user) {
+    // permission = it.resource
+}
+
+user.getPermission (permissionResourceId) {
+    // permission = it.resource
 }
 ```
 
 #### Delete
-```swift
-AzureData.delete (permission, forUser: userId, inDatabase: databaseId) { s in
-    // s == successfully deleted
+
+```kotlin
+AzureData.deletePermission (permissionId, userId, databaseId) {
+    // successfully deleted == it.isSuccessful
+}
+
+AzureData.deletePermission (permission, userId, databaseId) {
+    // successfully deleted == it.isSuccessful
+}
+
+AzureData.deletePermission (permission, user) {
+    // successfully deleted == it.isSuccessful
+}
+
+AzureData.deletePermission (permissionResourceId, user) {
+    // successfully deleted == it.isSuccessful
+}
+
+user.deletePermission (permissionId, databaseId) {
+    // successfully deleted == it.isSuccessful
+}
+
+user.deletePermission (permission) {
+    // successfully deleted == it.isSuccessful
+}
+
+user.deletePermission (permissionResourceId) {
+    // successfully deleted == it.isSuccessful
 }
 ```
 
 #### Replace
-```swift
-AzureData.replace (permissionWithId: id, mode: .read, in: resource, forUser: userId, inDatabase: databaseId) { r in
-    // permission = r.resource
+
+```kotlin
+AzureData.replacePermission (permissionId, permissionMode, resourceSelfLink, userId, databaseId) {
+    // replaced permission = it.resource
+}
+
+AzureData.replacePermission (permissionId, permissionMode, resource, userId, databaseId) {
+    // replaced permission = it.resource
+}
+
+AzureData.replacePermission (permissionId, permissionResourceId, permissionMode, resourceSelfLink, user) {
+    // replaced permission = it.resource
+}
+
+AzureData.replacePermission (permissionId, permissionResourceId, permissionMode, resource, user) {
+    // replaced permission = it.resource
+}
+
+AzureData.replacePermission (permission, user) {
+    // replaced permission = it.resource
+}
+
+resource.replacePermission (permissionId, permissionMode, userId, databaseId) {
+    // replaced permission = it.resource
+}
+
+resource.replacePermission (permission, userId, databaseId) {
+    // replaced permission = it.resource
+}
+
+resource.replacePermission (permissionId, permissionResourceId, permissionMode, user) {
+    // replaced permission = it.resource
+}
+
+user.replacePermission (permissionId, permissionResourceId, permissionMode, resource) {
+    // replaced permission = it.resource
+}
+
+user.replacePermission (permissionId, permissionResourceId, permissionMode, resourceSelfLink) {
+    // replaced permission = it.resource
+}
+
+user.replacePermission (permission) {
+    // replaced permission = it.resource
 }
 ```
 
 
-
-## Offers
+### Offers
 
 #### List
-```swift
-AzureData.offers() { r in
-// offers = r.resource?.items
+
+```kotlin
+AzureData.getOffers {
+    // offers = it.resource?.items
 }
 ```
 
 #### Get
-```swift
-AzureData.get (offerWithId: id) { r in
-    // offer = r.resource
+
+```kotlin
+AzureData.getOffer (offerId) {
+    // offer = it.resource
 }
 ```
 
 #### Replace
-```swift
+
+```kotlin
 // TODO...
 ```
 
 #### Query
-```swift
+
+```kotlin
 // TODO...
 ```
+
+
+## Using from Java
+
+As noted, this library is written in and optimized for Kotlin.  If your app is written in Java, it's still possible to use this library (assuming [your app targets JDK 1.8](https://developer.android.com/studio/write/java8-support.html)), with a few syntactical differences to the sample code found above:
+
+* Callbacks in Java will be in lambda form and passed as an argument to the method.
+* Due to [some compiler intricacies](https://stackoverflow.com/questions/37828790/why-do-i-have-to-return-unit-instance-when-implementing-in-java-a-kotlin-functio) with the way lambdas returning `Unit` (void in Java) are interpreted in Java, the callbacks from the [operations](#operations) either need to return `Unit.INSTANCE` or be wrapped in something that handles that for you.
+
+Example: To get the [list of databases](#list), the call would look like:
+
+```java
+AzureData.getDatabases(response -> {
+    if (response.isSuccessful()) {
+        Database[] dbs = response.getResource().getItems();
+    }
+    ...
+    return Unit.INSTANCE;
+});
+```
+
+For an improved development experience, a functional wrapper has been added to make this a bit cleaner:
+
+```java
+AzureData.getDatabases(onCallback(response -> {
+    if (response.isSuccessful()) {
+        Database[] dbs = response.getResource().getItems();
+    }
+    ...
+}));
+```
+
+`onCallback()` is found in the `com.microsoft.azureandroid.data.util` package, and will in essence 'inject' the return statement for you and remove the need to end your callback with a returned `Unit.INSTANCE`.
+
+**Note:** `OnCallback` required API level 24+
+
+[See here](https://github.com/NateRickard/cosmos_db_example) for a complete example using this library from Java.
