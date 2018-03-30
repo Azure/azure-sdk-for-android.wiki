@@ -141,7 +141,7 @@ database.getCollection (collectionId) {
 #### Delete
 
 ```kotlin
-AzureData.deleteCollection (collection, databaseId) {
+AzureData.deleteCollection (collectionId, databaseId) {
     // successfully deleted == it.isSuccessful
 }
 
