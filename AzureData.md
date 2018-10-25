@@ -10,9 +10,6 @@ override fun onCreate() {
 
     AzureData.configure(applicationContext, "cosmosDb name", "read-write key", TokenType.MASTER)
 
-    // uncomment to enable verbose logging
-    // AzureData.verboseLogging = true
-
     // ...
 }
 ```
